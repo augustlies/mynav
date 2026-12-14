@@ -360,3 +360,87 @@ test("GET 在缓存过期且支持 waitUntil 时立即返回旧缓存并后台�
     global.fetch = original;
   }
 });
+
+test("KV 中的真实 Notion 缓存即使时间戳早于内置快照也不被覆盖", async () => {
+  const api = await apiPromise;
+  const kv = new MockKV();
+  await kv.put("cards:v1:published", JSON.stringify({
+    version: "v1-real-time",
+    updatedAt: 1700000000000, // 远早于 _catalogue.js 里的静态时间戳
+    fetchedAt: Date.now(),
+    count: 1,
+    skipped: [],
+    sites: [{ id: "live-notion-card", name: "实时卡片", url: "https://example.com", category: "ai" }]
+  }));
+  const res = await api.onRequestGet({
+    env: { MYNAV_KV: kv },
+    request: new Request("https://mynav.test/api/cards")
+  });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.version, "v1-real-time");
+  assert.equal(body.sites[0].id, "live-notion-card");
+});
+
+test("Notion 写回自动探测实际存在的列并支持单账号站主（跳过缺失的 Favicon/SubLinks 列）", async () => {
+  const api = await apiPromise;
+  const kv = new MockKV();
+  await kv.put("users:index", JSON.stringify(["august"]));
+  await kv.put("session:solo-session", JSON.stringify({ username: "august", expiresAt: Date.now() + 60000 }));
+  await kv.put("profile:v2:august", JSON.stringify({
+    updatedAt: 88,
+    data: {
+      overrides: {
+        modified: {},
+        added: [{
+          id: "ai-custom-1",
+          name: "新建站点",
+          url: "https://example.org",
+          category: "ai",
+          description: "简介",
+          icon: "AI",
+          tags: ["测试"],
+          favicon: "https://example.org/favicon.ico",
+          subLinks: [{ label: "Docs", url: "https://example.org/docs" }]
+        }],
+        hidden: [],
+        deleted: [],
+        unhidden: []
+      }
+    }
+  }));
+  await kv.put("cards:v1:baseline-imported", "catalogue-v1");
+
+  const original = global.fetch;
+  const writes = [];
+  global.fetch = async (url, init = {}) => {
+    if (url.includes("/data_sources/")) {
+      return url.includes("e27ec9e3-4644-4a04-9999-ccdacff6dc57")
+        ? notionResponse([category("ai")])
+        : notionResponse([row("ai-existing")]); // 注意 row() 不含 Favicon / SubLinks 列
+    }
+    if (url.endsWith("/pages") && init.method === "POST") {
+      writes.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ id: "page-new-1" }), { status: 200 });
+    }
+    return new Response("not found", { status: 404 });
+  };
+  try {
+    const res = await api.onRequestPost({
+      env: { MYNAV_KV: kv, NOTION_TOKEN: "token" },
+      request: new Request("https://mynav.test/api/cards", {
+        method: "POST",
+        headers: { authorization: "Bearer solo-session", "content-type": "application/json" },
+        body: JSON.stringify({ profileUpdatedAt: 88 })
+      })
+    });
+    assert.equal(res.status, 200);
+    assert.equal(writes.length, 1);
+    const props = writes[0].properties;
+    assert.equal(props.Name.title[0].text.content, "新建站点");
+    assert.ok(!("Favicon" in props), "Should not write missing Favicon column");
+    assert.ok(!("SubLinks" in props), "Should not write missing SubLinks column");
+  } finally {
+    global.fetch = original;
+  }
+});

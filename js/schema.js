@@ -120,6 +120,31 @@
     return true;
   }
 
+  const MULTI_PART_TLDS = new Set([
+    "com.cn", "net.cn", "org.cn", "gov.cn", "edu.cn", "ac.cn",
+    "co.uk", "org.uk", "ac.uk", "gov.uk",
+    "co.jp", "ne.jp", "or.jp", "ac.jp",
+    "com.hk", "edu.hk", "org.hk", "com.tw", "edu.tw", "org.tw",
+    "com.au", "edu.au", "com.sg", "com.br", "edu.kg"
+  ]);
+
+  function getApexDomain(hostname) {
+    const host = String(hostname || "").toLowerCase().replace(/^\.+|\.+$/g, "");
+    const parts = host.split(".").filter(Boolean);
+    if (parts.length <= 2) return host;
+    const lastTwo = parts.slice(-2).join(".");
+    if (MULTI_PART_TLDS.has(lastTwo)) {
+      return parts.length > 3 ? parts.slice(-3).join(".") : host;
+    }
+    return lastTwo;
+  }
+
+  function isHttpOrigin() {
+    return typeof window !== "undefined" &&
+      window.location &&
+      (window.location.protocol === "http:" || window.location.protocol === "https:");
+  }
+
   function buildMonogramDataUri(titleOrDomain) {
     const raw = String(titleOrDomain || "").trim().replace(/^https?:\/\//i, "");
     const ch = Array.from(raw.replace(/^www\./i, "")).find((character) => /[\p{L}\p{N}]/u.test(character)) || "✦";
@@ -127,10 +152,11 @@
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;").replace(/'/g, "&apos;");
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">' +
-      '<rect width="64" height="64" rx="12" fill="#182030" fill-opacity="0.08"/>' +
-      '<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" ' +
-      'font-family="Cinzel, Noto Serif SC, Georgia, serif" font-size="30" ' +
-      'font-weight="600" fill="#8C5A32">' + safe + '</text></svg>';
+      '<rect width="64" height="64" rx="14" fill="#8C5A32" fill-opacity="0.12"/>' +
+      '<rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="#8C5A32" stroke-opacity="0.28" stroke-width="1.5"/>' +
+      '<text x="50%" y="53%" dominant-baseline="middle" text-anchor="middle" ' +
+      'font-family="Songti SC, Noto Serif SC, Georgia, serif" font-size="30" ' +
+      'font-weight="700" fill="#8C5A32">' + safe + '</text></svg>';
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   }
 
@@ -138,24 +164,38 @@
     const text = String(value || "").trim();
     if (!text) return "";
     if (/^icons\/[a-z0-9._/-]+\.(?:png|ico|svg)$/i.test(text)) return text;
+    if (/^\/api\/icon\?url=/i.test(text)) return text;
     if (/^https?:\/\/[^\s"'<>]+$/i.test(text)) return text;
     if (/^data:image\/svg\+xml(?:;charset=utf-8)?,/i.test(text)) return text;
     return "";
   }
 
-  // DDG first, then icon.horse, then Google S2, then the inline monogram.
-  // Providers are image endpoints with no CORS requirement for <img>, so a
-  // failure is isolated to the element and can never break the page.
-  // Note: a provider 404 is still reported by Chromium's network console;
-  // that is browser-level noise we cannot suppress. The catalogue itself is
-  // fully local, so a cold start issues zero provider requests.
-  function iconProviders(hostname) {
-    const domain = encodeURIComponent(hostname);
-    return [
-      `https://icons.duckduckgo.com/ip3/${domain}.ico`,
-      `https://icon.horse/icon/${domain}`,
-      `https://www.google.com/s2/favicons?domain=${domain}&sz=128`
-    ];
+  // 智能图标解析链：
+  // 1. 同域 Cloudflare 边缘解析 /api/icon?url=...（解析真实 HTML <link>、自动回退根域名、过滤假图、国内直连）
+  // 2. 纯静态或边缘不可用时降级：Google S2 (sz=128，自动拦截 16px 默认地球图) → 根域名 Google S2 → DDG
+  //    （已彻底移除会返回 HTTP 200 灰色 > 占位图的 icon.horse）
+  function iconProviders(hostname, rawUrl) {
+    const list = [];
+    const host = String(hostname || "").toLowerCase();
+    const apex = getApexDomain(host);
+    if (isHttpOrigin() && rawUrl && /^https?:\/\//i.test(rawUrl)) {
+      try {
+        const u = new URL(rawUrl);
+        list.push(`/api/icon?url=${encodeURIComponent(u.origin + u.pathname)}`);
+      } catch (e) {
+        list.push(`/api/icon?url=${encodeURIComponent("https://" + host + "/")}`);
+      }
+    }
+    const domain = encodeURIComponent(host);
+    list.push(`https://www.google.com/s2/favicons?domain=${domain}&sz=128`);
+    if (apex && apex !== host) {
+      list.push(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(apex)}&sz=128`);
+    }
+    list.push(`https://icons.duckduckgo.com/ip3/${domain}.ico`);
+    if (apex && apex !== host) {
+      list.push(`https://icons.duckduckgo.com/ip3/${encodeURIComponent(apex)}.ico`);
+    }
+    return list;
   }
 
   function resolveIcon(site, fallbackText) {
@@ -167,23 +207,23 @@
     if (/^icons\//i.test(explicit)) return explicit;
     if (id && LOCAL_ICON_IDS.has(id)) return `icons/${encodeURIComponent(id)}.png`;
     if (explicit) return explicit;
-    const hostname = hostnameOf(item.url || item.href || "");
+    const rawUrl = String(item.url || item.href || "").trim();
+    const hostname = hostnameOf(rawUrl);
     if (!hostname || isPrivateOrIpHost(hostname)) {
       return buildMonogramDataUri(fallbackText || item.name || item.title || hostname);
     }
-    return iconProviders(hostname)[0];
+    return iconProviders(hostname, rawUrl)[0];
   }
 
   function iconAttributes(site, fallbackText) {
     const item = site || {};
     const src = resolveIcon(item, fallbackText);
     if (!src) return "";
-    const hostname = hostnameOf(item.url || item.href || "");
+    const rawUrl = String(item.url || item.href || "").trim();
+    const hostname = hostnameOf(rawUrl);
     const explicit = safeImageSource(item.favicon || "");
-    const providers = hostname && !isPrivateOrIpHost(hostname) ? iconProviders(hostname) : [];
-    const fallbacks = (/^https?:\/\//i.test(src)
-      ? providers.filter((url) => url !== src)
-      : providers).slice(0, 2);
+    const providers = hostname && !isPrivateOrIpHost(hostname) ? iconProviders(hostname, rawUrl) : [];
+    const fallbacks = providers.filter((url) => url !== src).slice(0, 3);
     const monogram = buildMonogramDataUri(fallbackText || item.name || item.title || hostname || idOf(item));
     const attrs = [
       `src="${escapeAttribute(src)}"`,
@@ -195,6 +235,9 @@
     }
     attrs.push(`data-fallback-1="${escapeAttribute(fallbacks[0] || monogram)}"`);
     attrs.push(`data-fallback-2="${escapeAttribute(fallbacks[1] || monogram)}"`);
+    if (fallbacks[2]) {
+      attrs.push(`data-fallback-3="${escapeAttribute(fallbacks[2])}"`);
+    }
     return attrs.join(" ");
   }
 
@@ -208,7 +251,7 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
+      .replace(/'/g, "&apos;");
   }
 
   function iconFallbackChain(image) {
@@ -216,8 +259,19 @@
     return [
       image.getAttribute("data-fallback-1") || "",
       image.getAttribute("data-fallback-2") || "",
+      image.getAttribute("data-fallback-3") || "",
       image.getAttribute("data-icon-fallback") || ""
     ].filter(Boolean);
+  }
+
+  function isLikelyGenericPlaceholder(image) {
+    if (!image) return false;
+    const src = String(image.currentSrc || image.getAttribute("src") || "");
+    // Google S2 请求 sz=128 但返回 <=16px 时，几乎一定是默认灰色地球占位图
+    if (src.includes("google.com/s2/favicons") && image.naturalWidth > 0 && image.naturalWidth <= 16 && image.naturalHeight <= 16) {
+      return true;
+    }
+    return false;
   }
 
   function handleIconError(image) {
@@ -251,8 +305,13 @@
       image.setAttribute("data-icon-bound", "1");
       image.addEventListener("error", function () { handleIconError(image); });
       image.addEventListener("load", function () {
+        if (isLikelyGenericPlaceholder(image) && handleIconError(image)) return;
         if (image.naturalWidth > 0) image.dataset.iconLoaded = "true";
       });
+      // 若图片在绑定前已加载完成且命中假占位图，立即推进降级
+      if (image.complete && image.naturalWidth > 0 && isLikelyGenericPlaceholder(image)) {
+        handleIconError(image);
+      }
       count += 1;
     });
     return count;

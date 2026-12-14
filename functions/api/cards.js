@@ -362,7 +362,8 @@ export async function onRequestGet(context) {
   const searchParams = new URL(context.request.url).searchParams;
   const force = searchParams.get("force") === "1";
   let cached = await refreshIfDue(context, env, kv, await readCache(kv), force);
-  if (!cached || Number(cached.updatedAt || 0) <= catalogue.updatedAt) cached = catalogue;
+  // 只要 KV 中已有来自 Notion 的有效目录，始终以 KV 为准；仅在 KV 缺失或为空时回退内置底稿
+  if (!cached || !Array.isArray(cached.sites) || !cached.sites.length) cached = catalogue;
   const requestedVersion = searchParams.get("v");
   if (cached) {
     if (requestedVersion && requestedVersion === cached.version) {

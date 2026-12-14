@@ -910,65 +910,107 @@
     refreshUiAfterSync();
   }
 
+  let pillTimer = 0;
+  function showSyncPill(text, kind, ms) {
+    if (typeof document === "undefined" || typeof document.querySelector !== "function") return;
+    const pill = document.querySelector("#net-status");
+    if (!pill) return;
+    clearTimeout(pillTimer);
+    pill.textContent = text;
+    if (kind) pill.setAttribute("data-kind", kind);
+    else pill.removeAttribute("data-kind");
+    pill.hidden = false;
+    if (ms > 0) {
+      pillTimer = setTimeout(() => {
+        if (typeof navigator === "undefined" || navigator.onLine !== false) {
+          pill.hidden = true;
+          pill.removeAttribute("data-kind");
+        }
+      }, ms);
+    }
+  }
+
+  let warnedLoggedOutEdit = false;
+
   async function syncOwnerCatalogue(doc) {
-    if (String(getUser() || "").toLowerCase() !== "sueexin") return;
+    const user = String(getUser() || "").toLowerCase();
+    if (!user || !getToken()) return;
     const writingOverrides = hasOverridesData(doc && doc.data && doc.data.overrides);
+    // 除馆主首轮基线同步外，其余用户只在确实存在目录编辑时才请求写回，减少无效请求
+    if (!writingOverrides && user !== "sueexin") return;
     if (writingOverrides) {
       setStatus("syncing", "写回 Notion…", "正在把站内目录修改同步到 Notion");
+      showSyncPill("正在同步到 CF 与 Notion…", "update", 0);
     }
-    let result = null;
-    for (let batch = 0; batch < 5; batch += 1) {
-      const response = await fetch("/api/cards", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: Object.assign({ "content-type": "application/json" }, authHeaders()),
-        body: JSON.stringify({ profileUpdatedAt: doc.updatedAt || 0 }),
-      });
-      if (response.status === 409) {
+    let cleared = false;
+    try {
+      let result = null;
+      for (let batch = 0; batch < 5; batch += 1) {
+        const response = await fetch("/api/cards", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: Object.assign({ "content-type": "application/json" }, authHeaders()),
+          body: JSON.stringify({ profileUpdatedAt: doc.updatedAt || 0 }),
+        });
+        if (response.status === 409) {
+          syncPending = true;
+          return;
+        }
+        if (response.status === 401) throw needLoginError();
+        // 非馆主账号 (403) 或纯静态环境未部署 /api/cards (404) 时安静跳过，保留个人云档案同步
+        if (response.status === 403 || response.status === 404) return;
+        result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const detail = result && result.detail ? "（" + result.detail + "）" : "";
+          const error = new Error((result.error || "Notion 目录写回失败") + detail);
+          error.code = result.code || "catalogue-write";
+          if (writingOverrides) showSyncPill("Notion 写回失败 · 改动已暂存云端", "offline", 5000);
+          throw error;
+        }
+        if (!result.inProgress) break;
+      }
+      if (result && result.inProgress) {
         syncPending = true;
         return;
       }
-      if (response.status === 401) throw needLoginError();
-      result = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        const error = new Error(result.error || "Notion 目录写回失败");
-        error.code = result.code || "catalogue-write";
+      if (!result || !result.clearOverrides) return;
+
+      // 先将最新 Notion 目录写入本地缓存，再清除 overrides，避免卡片短暂闪回旧值
+      if (typeof window !== "undefined" && window.NavNotionCards) {
+        if (result.catalogue && typeof window.NavNotionCards.adoptPayload === "function") {
+          window.NavNotionCards.adoptPayload(result.catalogue, { notify: false });
+        } else if (typeof window.NavNotionCards.refresh === "function") {
+          await window.NavNotionCards.refresh({ force: true }).catch(() => false);
+        }
+      }
+
+      const cleanData = normalizeData(doc.data);
+      cleanData.overrides = emptyOverrides();
+      const meta = getMeta();
+      const updatedAt = Math.max(Date.now(), (meta.updatedAt || 0) + 1, (doc.updatedAt || 0) + 1);
+      let saved;
+      try {
+        saved = await apiPut({ updatedAt, baseUpdatedAt: doc.updatedAt || 0, data: cleanData });
+      } catch (error) {
+        if (error.code === "conflict") {
+          syncPending = true;
+          return;
+        }
         throw error;
       }
-      if (!result.inProgress) break;
-    }
-    if (result && result.inProgress) {
-      syncPending = true;
-      return;
-    }
-    if (!result.clearOverrides) return;
-
-    // 先将最新 Notion 目录写入本地缓存，再清除 overrides，避免卡片短暂闪回旧值
-    if (typeof window !== "undefined" && window.NavNotionCards) {
-      if (result.catalogue && typeof window.NavNotionCards.adoptPayload === "function") {
-        window.NavNotionCards.adoptPayload(result.catalogue, { notify: false });
-      } else if (typeof window.NavNotionCards.refresh === "function") {
-        await window.NavNotionCards.refresh({ force: true }).catch(() => false);
+      writeDocData(cleanData);
+      finishSynced({ updatedAt: saved.updatedAt || updatedAt, data: cleanData });
+      cleared = true;
+      refreshUiAfterSync();
+      if (writingOverrides) {
+        showSyncPill("已同步到 CF 与 Notion ✓", "update", 2600);
+      }
+    } finally {
+      // 提前返回时确保状态不会卡死在 syncing，导致后续同步被跳过
+      if (!cleared && status === "syncing") {
+        setStatus("synced", "已同步", "收藏、访问账本、排序、批注与书目编辑已同步");
       }
     }
-
-    const cleanData = normalizeData(doc.data);
-    cleanData.overrides = emptyOverrides();
-    const meta = getMeta();
-    const updatedAt = Math.max(Date.now(), (meta.updatedAt || 0) + 1, (doc.updatedAt || 0) + 1);
-    let saved;
-    try {
-      saved = await apiPut({ updatedAt, baseUpdatedAt: doc.updatedAt || 0, data: cleanData });
-    } catch (error) {
-      if (error.code === "conflict") {
-        syncPending = true;
-        return;
-      }
-      throw error;
-    }
-    writeDocData(cleanData);
-    finishSynced({ updatedAt: saved.updatedAt || updatedAt, data: cleanData });
-    refreshUiAfterSync();
   }
 
   async function finalizeSync(doc, apply) {
@@ -1011,27 +1053,28 @@
     }
   }
 
-  function schedulePush() {
+  function schedulePush(delayMs) {
     if (pushTimer) clearTimeout(pushTimer);
+    const wait = Number.isFinite(delayMs) ? delayMs : PUSH_DEBOUNCE_MS;
     pushTimer = setTimeout(() => {
       pushTimer = null;
       pushNow(false);
-    }, PUSH_DEBOUNCE_MS);
+    }, wait);
   }
 
-  function markDirty() {
+  function markDirty(delayMs) {
     const meta = getMeta();
     setMeta({ updatedAt: Math.max(Date.now(), (meta.updatedAt || 0) + 1, (meta.baseUpdatedAt || 0) + 1) });
     // 即使在首轮同步进行中发生编辑，也要再排一轮，不能让这次变更被旧快照吞掉。
-    if (getToken()) schedulePush();
+    if (getToken()) schedulePush(delayMs);
   }
 
-  function maybeMarkDirty() {
+  function maybeMarkDirty(delayMs) {
     if (applyingRemote) return;
     const nextSig = canonical(normalizeData(buildPayloadData()));
     if (nextSig === lastPayloadSig) return;
     lastPayloadSig = nextSig;
-    markDirty();
+    markDirty(delayMs);
   }
 
   // 包裹 NavStorage.set / remove + 监听账本与偏好变化：仅在可同步数据实质改变时标记脏
@@ -1042,7 +1085,7 @@
     NavStorage.set = function (key, value) {
       const r = origSet(key, value);
       if (r && !applyingRemote && SYNCED_KEYS.has(key)) {
-        maybeMarkDirty();
+        maybeMarkDirty(key === OVERRIDES_KEY ? 1200 : PUSH_DEBOUNCE_MS);
       }
       return r;
     };
@@ -1051,7 +1094,7 @@
       NavStorage.remove = function (key) {
         const r = origRemove(key);
         if (r && !applyingRemote && SYNCED_KEYS.has(key)) {
-          maybeMarkDirty();
+          maybeMarkDirty(key === OVERRIDES_KEY ? 1200 : PUSH_DEBOUNCE_MS);
         }
         return r;
       };
@@ -1067,7 +1110,11 @@
       });
       window.addEventListener("nav-overrides-changed", () => {
         if (applyingRemote) return;
-        maybeMarkDirty();
+        if (!getToken() && !warnedLoggedOutEdit) {
+          warnedLoggedOutEdit = true;
+          showSyncPill("已存本机 · 登录账号可同步到 CF 与 Notion", "update", 3600);
+        }
+        maybeMarkDirty(1200);
       });
     }
     NavStorage.__cloudSyncHooked = true;
