@@ -66,3 +66,10 @@ test("card URL rendering paths guard against javascript: URLs", () => {
   assert.ok(uncataloguedJs.includes("function safeHttpUrl"));
   assert.ok(uncataloguedJs.includes("safeHttpUrl(site.url)"));
 });
+
+test("sw.js serves index shell cache-first via serveShell and versioned/icon assets via cacheFirst", () => {
+  const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+  assert.ok(sw.includes("isShellRequest(url) ? serveShell(request, event) : networkFirst(request)"));
+  assert.ok(sw.includes("isImmutableAsset(url)"));
+  assert.ok(sw.includes("cacheFirst(request)"));
+});

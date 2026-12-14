@@ -5,11 +5,11 @@
 ## 数据流
 
 ```text
-Notion 数据库
-  → Cloudflare Pages Function /api/cards（服务端拉取、校验、写 KV）
-  → 浏览器空闲时 GET /api/cards
-  → 本机 localStorage 缓存（mynav_cards_cache_v1）
-  → 叠加到 data.js → 站内 overrides 按字段覆盖 → 个人拖拽排序
+Notion 双数据源（馆藏专栏 + 馆藏站点）
+  ↔ Cloudflare Pages Function /api/cards（GET 走 KV Stale-While-Revalidate 2 分钟后台刷新；POST 支持馆主账号写回或刷新口令发布）
+  → 浏览器首帧后静默 GET /api/cards?v=<version>（手动「立即同步」带 force=1 强制实时刷新）
+  → 本机 localStorage 缓存（mynav_cards_cache_v1）+ 同浏览器跨标签页联动
+  → 叠加到 data.js → 站内 overrides 按字段覆盖（馆主写回 Notion 后原子替换缓存并清空 overrides）→ 个人拖拽排序
 ```
 
 浏览器不会直接请求 Notion。国内网络只请求同域的 `/api/cards`，首屏始终先用本地缓存，不等接口。
@@ -141,9 +141,10 @@ curl.exe -X POST "https://go.sueexin.dev/api/cards" `
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/cards` | 只读 KV 已发布版本；无缓存时返回 `404 {"empty":true}` |
+| GET | `/api/cards` | 读 KV 已发布版本；缓存超过 2 分钟时通过 `waitUntil` 后台异步刷新，先秒回旧版；无缓存时按需拉取或回退内置目录 |
 | GET | `/api/cards?v=<version>` | 版本一致返回 `{"unchanged":true}` |
-| POST | `/api/cards` | 校验 `x-mynav-refresh-token` 后拉 Notion、校验、写 KV |
+| GET | `/api/cards?force=1` | 跳过 SWR 与刷新锁，立即同步拉取 Notion 并刷新 KV（站内「立即同步」使用） |
+| POST | `/api/cards` | 馆主 Bearer 会话将站内 `overrides` 写回 Notion 并返回最新目录快照；或校验 `x-mynav-refresh-token` 强制发布 |
 
 KV 键：`cards:v1:published`。只存全站卡片，不存任何用户个人数据。
 

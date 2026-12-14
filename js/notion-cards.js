@@ -251,11 +251,27 @@
     }
   }
 
-  async function fetchPayload() {
+  function adoptPayload(rawPayload, options) {
+    options = options || {};
+    const payload = normalizePayload(rawPayload);
+    if (!payload) return false;
+    if (!applyPayload(payload)) return false;
+    writeCache(payload);
+    state.status = "updated";
+    mark("updated");
+    if (options.notify !== false) notifyRefresh();
+    return true;
+  }
+
+  async function fetchPayload(options) {
+    options = options || {};
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
     const timer = controller ? setTimeout(function () { controller.abort(); }, DEFAULT_TIMEOUT_MS) : 0;
     try {
-      const url = API_URL + (state.version ? "?v=" + encodeURIComponent(state.version) : "");
+      const params = [];
+      if (state.version) params.push("v=" + encodeURIComponent(state.version));
+      if (options.force) params.push("force=1");
+      const url = API_URL + (params.length ? "?" + params.join("&") : "");
       const response = await fetch(url, {
         method: "GET",
         cache: "no-store",
@@ -272,7 +288,8 @@
     }
   }
 
-  async function refresh() {
+  async function refresh(options) {
+    options = options || {};
     if (typeof window === "undefined" || typeof fetch !== "function") return false;
     if (window.navigator && window.navigator.onLine === false) {
       state.status = "offline";
@@ -284,7 +301,7 @@
     mark("fetching");
     state.lastCheck = Date.now();
     try {
-      const result = await fetchPayload();
+      const result = await fetchPayload(options);
       if (result.unchanged) {
         state.status = "current";
         mark("current");
@@ -335,9 +352,19 @@
     mark("scheduled");
     const run = function () { refresh(); };
     if (typeof window.requestIdleCallback === "function") {
-      window.requestIdleCallback(run, { timeout: 2500 });
+      window.requestIdleCallback(run, { timeout: 1200 });
     } else {
-      setTimeout(run, 1500);
+      setTimeout(run, 300);
+    }
+  }
+
+  function scheduleAfterFirstPaint() {
+    if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(function () {
+        setTimeout(scheduleRefresh, 80);
+      });
+    } else {
+      scheduleRefresh();
     }
   }
 
@@ -356,12 +383,26 @@
       state.status = "base";
     }
     if (typeof window !== "undefined" && window.addEventListener) {
-      if (document.readyState === "complete") scheduleRefresh();
-      else window.addEventListener("load", scheduleRefresh, { once: true });
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", scheduleAfterFirstPaint, { once: true });
+      } else {
+        scheduleAfterFirstPaint();
+      }
       window.addEventListener("online", scheduleRefresh);
-      window.addEventListener("focus", function () { refreshIfStale(60000); });
+      window.addEventListener("focus", function () { refreshIfStale(30000); });
       document.addEventListener("visibilitychange", function () {
-        if (document.visibilityState === "visible") refreshIfStale(60000);
+        if (document.visibilityState === "visible") refreshIfStale(30000);
+      });
+      // 同浏览器多标签页共享目录更新
+      window.addEventListener("storage", function (ev) {
+        if (!ev || ev.key !== CACHE_KEY || !ev.newValue) return;
+        try {
+          const parsed = normalizePayload(JSON.parse(ev.newValue));
+          if (parsed && parsed.version !== state.version && applyPayload(parsed)) {
+            state.source = "local-cache";
+            notifyRefresh();
+          }
+        } catch (e) {}
       });
       // 已打开的页面每两分钟检查版本；unchanged 时只传几十字节，不拉全量。
       setInterval(function () {
@@ -375,6 +416,7 @@
   return {
     state: state,
     refresh: refresh,
+    adoptPayload: adoptPayload,
     applyPayload: applyPayload,
     normalizePayload: normalizePayload,
     readCache: readCache,

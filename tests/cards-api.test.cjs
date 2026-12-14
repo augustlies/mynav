@@ -307,12 +307,55 @@ test("馆主账号的目录覆写会写回 Notion 并刷新公开目录缓存", 
       })
     });
     assert.equal(response.status, 200);
-    assert.equal((await response.json()).clearOverrides, true);
+    const body = await response.json();
+    assert.equal(body.clearOverrides, true);
+    assert.ok(body.catalogue && Array.isArray(body.catalogue.sites));
+    assert.equal(body.catalogue.sites[0].id, "ai-good");
     assert.equal(writes.length, 1);
     assert.deepEqual(writes[0].body.properties.Name.title[0].text.content, "新名称");
     assert.ok(!("链接" in writes[0].body.properties));
     const published = JSON.parse(kv.values.get("cards:v1:published"));
     assert.equal(published.sites[0].id, "ai-good");
+  } finally {
+    global.fetch = original;
+  }
+});
+
+test("GET 在缓存过期且支持 waitUntil 时立即返回旧缓存并后台刷新 KV，force=1 时同步刷新", async () => {
+  const api = await apiPromise;
+  const kv = new MockKV();
+  await kv.put("cards:v1:published", JSON.stringify({
+    version: "v1-stale", updatedAt: Date.now() + 1000, fetchedAt: 1, count: 1, skipped: [], sites: [{ id: "stale" }]
+  }));
+  const original = global.fetch;
+  global.fetch = async (url) => url.includes("e27ec9e3-4644-4a04-9999-ccdacff6dc57")
+    ? notionResponse([category("ai")])
+    : notionResponse([row("ai-fresh")]);
+  try {
+    const bgTasks = [];
+    const swrRes = await api.onRequestGet({
+      env: { MYNAV_KV: kv, NOTION_TOKEN: "token" },
+      request: new Request("https://mynav.test/api/cards"),
+      waitUntil: (promise) => { bgTasks.push(promise); }
+    });
+    assert.equal(swrRes.status, 200);
+    assert.equal((await swrRes.json()).version, "v1-stale");
+    assert.equal(bgTasks.length, 1);
+    await Promise.all(bgTasks);
+    const refreshed = JSON.parse(kv.values.get("cards:v1:published"));
+    assert.equal(refreshed.sites[0].id, "ai-fresh");
+
+    // force=1 跳过 SWR 和刷新锁，直接同步返回最新目录
+    global.fetch = async (url) => url.includes("e27ec9e3-4644-4a04-9999-ccdacff6dc57")
+      ? notionResponse([category("ai")])
+      : notionResponse([row("ai-forced")]);
+    const forceRes = await api.onRequestGet({
+      env: { MYNAV_KV: kv, NOTION_TOKEN: "token" },
+      request: new Request("https://mynav.test/api/cards?force=1"),
+      waitUntil: () => { throw new Error("force=1 should not defer to waitUntil"); }
+    });
+    assert.equal(forceRes.status, 200);
+    assert.equal((await forceRes.json()).sites[0].id, "ai-forced");
   } finally {
     global.fetch = original;
   }

@@ -326,17 +326,29 @@ async function readCache(kv) {
   }
 }
 
-async function refreshIfDue(env, kv, cached) {
+async function runNotionRefresh(env, kv) {
+  await kv.put(REFRESH_LOCK_KEY, String(Date.now()), { expirationTtl: 120 });
+  const fresh = await fetchNotion(env);
+  if (!fresh.sites.length) return null;
+  await kv.put(KV_KEY, JSON.stringify(fresh));
+  return fresh;
+}
+
+async function refreshIfDue(context, env, kv, cached, force) {
   if (!env.NOTION_TOKEN) return cached;
   const age = cached ? Date.now() - Number(cached.fetchedAt || 0) : Infinity;
-  if (age < REFRESH_INTERVAL_MS) return cached;
-  if (await kv.get(REFRESH_LOCK_KEY)) return cached;
-  await kv.put(REFRESH_LOCK_KEY, String(Date.now()), { expirationTtl: 120 });
+  if (!force && age < REFRESH_INTERVAL_MS) return cached;
+  if (!force && (await kv.get(REFRESH_LOCK_KEY))) return cached;
+
+  // Stale-While-Revalidate：已有有效缓存且非强制刷新时，先秒回旧缓存，后台异步刷新 KV
+  if (cached && !force && typeof context.waitUntil === "function") {
+    context.waitUntil(runNotionRefresh(env, kv).catch(() => null));
+    return cached;
+  }
+
   try {
-    const fresh = await fetchNotion(env);
-    if (!fresh.sites.length) return cached;
-    await kv.put(KV_KEY, JSON.stringify(fresh));
-    return fresh;
+    const fresh = await runNotionRefresh(env, kv);
+    return fresh || cached;
   } catch (error) {
     return cached;
   }
@@ -347,9 +359,11 @@ export async function onRequestGet(context) {
   const kv = env.MYNAV_KV;
   if (!kv) return fail("KV 未绑定：请在 Pages 设置里添加 MYNAV_KV 绑定", 500, "KV_MISSING");
 
-  let cached = await refreshIfDue(env, kv, await readCache(kv));
+  const searchParams = new URL(context.request.url).searchParams;
+  const force = searchParams.get("force") === "1";
+  let cached = await refreshIfDue(context, env, kv, await readCache(kv), force);
   if (!cached || Number(cached.updatedAt || 0) <= catalogue.updatedAt) cached = catalogue;
-  const requestedVersion = new URL(context.request.url).searchParams.get("v");
+  const requestedVersion = searchParams.get("v");
   if (cached) {
     if (requestedVersion && requestedVersion === cached.version) {
       return json({

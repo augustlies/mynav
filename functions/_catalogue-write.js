@@ -84,8 +84,16 @@ async function query(source, token) {
   return result;
 }
 
+const WRITE_INTERVAL_MS = 350;
+let lastWriteAt = 0;
+
 async function write(env, pageId, source, properties) {
-  await new Promise((resolve) => setTimeout(resolve, 350));
+  const now = Date.now();
+  const waitMs = lastWriteAt ? WRITE_INTERVAL_MS - (now - lastWriteAt) : 0;
+  if (waitMs > 0) {
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+  }
+  lastWriteAt = Date.now();
   const creating = !pageId;
   const response = await fetch(API + (creating ? "/pages" : "/pages/" + encodeURIComponent(pageId)), {
     method: creating ? "POST" : "PATCH",
@@ -276,10 +284,12 @@ export async function syncOwnerCatalogue(context, env, kv, fetchCatalogue, json)
     } else if (hasOverrides(overrides)) {
       await writeOverrides(env, overrides);
     }
+    let publishedCatalogue = null;
     if (changed) {
       const result = await fetchCatalogue(env);
       if (!result.sites.length) return json({ error: "Notion 返回空目录", code: "EMPTY_PAYLOAD" }, 422);
       await kv.put("cards:v1:published", JSON.stringify(result));
+      publishedCatalogue = result;
     }
     if (imported) {
       await kv.put(BASELINE_KEY, catalogue.version);
@@ -287,7 +297,9 @@ export async function syncOwnerCatalogue(context, env, kv, fetchCatalogue, json)
     }
     const latest = await profile(kv);
     if (latest.updatedAt !== current.updatedAt) return json({ conflict: true, updatedAt: latest.updatedAt }, 409);
-    return json({ ok: true, baselineImported: imported, clearOverrides: changed });
+    const payload = { ok: true, baselineImported: imported, clearOverrides: changed };
+    if (publishedCatalogue) payload.catalogue = publishedCatalogue;
+    return json(payload);
   } catch (error) {
     const code = error && error.code === "PROFILE_CORRUPT" ? "PROFILE_CORRUPT" : "NOTION_WRITE_FAILED";
     return json({ error: "Notion 写回失败，账号云档案中的目录修改仍保留", code }, error && error.status === 429 ? 503 : 502);

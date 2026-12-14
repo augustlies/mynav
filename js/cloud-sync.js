@@ -23,7 +23,7 @@
   const TOKEN_KEY = "mynav_arch_sync_token";
   const USER_KEY = "mynav_arch_sync_user";
   const META_KEY = "mynav_arch_sync_meta";
-  const PUSH_DEBOUNCE_MS = 8000;
+  const PUSH_DEBOUNCE_MS = 2500;
 
   // 站内卡片编辑（修改层）的存储键。overrides.js 用这个字面键经 NavStorage.set 保存，
   // 它不在 NavStorage.KEYS 里，所以单独列出并一并纳入同步白名单。
@@ -912,6 +912,10 @@
 
   async function syncOwnerCatalogue(doc) {
     if (String(getUser() || "").toLowerCase() !== "sueexin") return;
+    const writingOverrides = hasOverridesData(doc && doc.data && doc.data.overrides);
+    if (writingOverrides) {
+      setStatus("syncing", "写回 Notion…", "正在把站内目录修改同步到 Notion");
+    }
     let result = null;
     for (let batch = 0; batch < 5; batch += 1) {
       const response = await fetch("/api/cards", {
@@ -938,6 +942,15 @@
       return;
     }
     if (!result.clearOverrides) return;
+
+    // 先将最新 Notion 目录写入本地缓存，再清除 overrides，避免卡片短暂闪回旧值
+    if (typeof window !== "undefined" && window.NavNotionCards) {
+      if (result.catalogue && typeof window.NavNotionCards.adoptPayload === "function") {
+        window.NavNotionCards.adoptPayload(result.catalogue, { notify: false });
+      } else if (typeof window.NavNotionCards.refresh === "function") {
+        await window.NavNotionCards.refresh({ force: true }).catch(() => false);
+      }
+    }
 
     const cleanData = normalizeData(doc.data);
     cleanData.overrides = emptyOverrides();
@@ -1467,6 +1480,9 @@
 
     item("立即同步", function () {
       pushNow(false);
+      if (typeof window !== "undefined" && window.NavNotionCards && typeof window.NavNotionCards.refresh === "function") {
+        window.NavNotionCards.refresh({ force: true }).catch(() => false);
+      }
     });
     item("设置恢复码", async function () {
       try {
@@ -1558,6 +1574,16 @@
       if (authOverlayEl) closeAuthDialog();
     });
 
+    // 合并同一次切回前台触发的 visibilitychange / pageshow / focus，避免连发多次 /api/sync
+    let lastForegroundSync = 0;
+    function requestForegroundSync(minGapMs) {
+      if (!getToken()) return;
+      const now = Date.now();
+      if (now - lastForegroundSync < (minGapMs || 3000)) return;
+      lastForegroundSync = now;
+      initialSync({ silent: true });
+    }
+
     // 页面切后台前把未推送的变更刷出去
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && pushTimer) {
@@ -1565,12 +1591,12 @@
         pushTimer = null;
         pushNow(true);
       }
-      if (!document.hidden && getToken()) {
-        initialSync({ silent: true });
+      if (!document.hidden) {
+        requestForegroundSync(3000);
       }
     });
     window.addEventListener("pageshow", () => {
-      if (getToken()) initialSync({ silent: true });
+      requestForegroundSync(3000);
     });
     window.addEventListener("pagehide", () => {
       if (pushTimer) {
@@ -1580,14 +1606,17 @@
       }
     });
     window.addEventListener("online", () => {
-      if (getToken()) initialSync({ silent: true });
+      requestForegroundSync(1000);
     });
-    let lastFocusSync = 0;
     window.addEventListener("focus", () => {
-      const now = Date.now();
-      if (getToken() && now - lastFocusSync > 30000) {
-        lastFocusSync = now;
-        initialSync({ silent: true });
+      requestForegroundSync(30000);
+    });
+    // 同浏览器多标签页共享云同步变更
+    window.addEventListener("storage", (ev) => {
+      if (!ev || !ev.key) return;
+      if (ev.key === META_KEY || ev.key === OVERRIDES_KEY || SYNCED_KEYS.has(ev.key)) {
+        lastPayloadSig = canonical(normalizeData(buildPayloadData()));
+        refreshUiAfterSync();
       }
     });
     window.setInterval(() => {
@@ -1598,9 +1627,9 @@
 
     // 后台静默首轮同步，不阻塞页面渲染；401 仍会明确要求重新登录。
     if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", () => setTimeout(() => initialSync({ silent: true }), 600));
+      document.addEventListener("DOMContentLoaded", () => setTimeout(() => initialSync({ silent: true }), 150));
     } else {
-      setTimeout(() => initialSync({ silent: true }), 600);
+      setTimeout(() => initialSync({ silent: true }), 150);
     }
   }
 

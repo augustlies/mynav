@@ -44,7 +44,7 @@
     almanac: { src: "js/almanac.js?v=3.1.0", css: "css/almanac.css?v=5.0.0", global: "NavAlmanac", ref: "Almanac", init: true, after: "refresh" },
     snippets: { src: "js/snippets.js?v=2.0.1", css: "css/snippets.css?v=5.0.0", global: "NavSnippets", ref: "Snippets", init: true },
     lore: { src: "js/lore.js?v=b3.10", css: "css/lore.css?v=5.0.0", global: "NavLore", ref: "Lore", init: true },
-    cloudsync: { src: "js/cloud-sync.js?v=2.3.3", global: "NavCloudSync", ref: "CloudSync" },
+    cloudsync: { src: "js/cloud-sync.js?v=2.4.0", global: "NavCloudSync", ref: "CloudSync" },
     exlibris: { src: "js/exlibris.js?v=1.7.1", css: "css/exlibris.css?v=5.0.0", global: "NavExLibris", ref: "ExLibris", init: true },
     serendipity: { src: "js/serendipity.js?v=4.2.0", css: "css/serendipity.css?v=5.0.0", global: "NavSerendipity", ref: "Serendipity", init: true },
     particles: { src: "js/particles-bg.js?v=5.0.1", global: "NavParticlesBg", ref: "ParticlesBg" },
@@ -303,13 +303,22 @@
     } catch (e) { return false; }
   }
 
+  function bootCloudSyncEarly() {
+    if (!hasSyncToken()) return;
+    const load = function () { ensure("cloudsync").catch(function () {}); };
+    if (typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(function () { setTimeout(load, 120); });
+    } else {
+      setTimeout(load, 120);
+    }
+  }
+
   function afterFirstPaint() {
-    // 首屏落定之后的空闲时段：粒子背景、刊头印章（lore）、已登录时的云同步。
+    // 首屏落定之后的空闲时段：粒子背景、刊头印章（lore）。
     idle(function () {
       if (!reducedMotion() && !saveData()) ensure("particles").catch(function () {});
     }, 2500);
     idle(function () { ensure("lore").catch(function () {}); }, 4000);
-    if (hasSyncToken()) idle(function () { ensure("cloudsync").catch(function () {}); }, 3000);
   }
 
   function install() {
@@ -324,6 +333,13 @@
 
     // 带 ?ingest= 打开（盖章小书签回传）：首屏立即加载飞鸽，确认匣马上弹出。
     if (hasIngestParam()) ensure("courier").catch(function () {});
+
+    // 已登录用户在首帧绘制后尽早载入云同步，避免刚打开就编辑/收藏时错过同步窗口。
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", bootCloudSyncEarly, { once: true });
+    } else {
+      bootCloudSyncEarly();
+    }
 
     if (document.readyState === "complete") afterFirstPaint();
     else window.addEventListener("load", afterFirstPaint, { once: true });

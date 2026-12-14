@@ -8,7 +8,7 @@
  * - 首次访问（尚无缓存）照常走网络；/api/ 与跨站请求一律不经手。
  * 清单由 `node scripts/build-sw.js` 生成，请勿手改 PRECACHE。
  */
-const CACHE_VERSION = "58e25d0de2";
+const CACHE_VERSION = "b43959359d";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -16,8 +16,8 @@ const PRECACHE = [
   "./styles.css?v=20261127-pc-click",
   "./favicon.svg",
   "./data.js?v=20261121-r2",
-  "./js/notion-cards.js?v=20261121-r2",
-  "./js/lazy.js?v=b4.1",
+  "./js/notion-cards.js?v=20261214-sync",
+  "./js/lazy.js?v=b4.2",
   "./js/storage.js?v=2.0.0",
   "./js/schema.js?v=b3.9",
   "./js/ledger.js?v=4.2.1",
@@ -55,7 +55,7 @@ const PRECACHE = [
   "./css/snippets.css?v=5.0.0",
   "./js/lore.js?v=b3.10",
   "./css/lore.css?v=5.0.0",
-  "./js/cloud-sync.js?v=2.3.3",
+  "./js/cloud-sync.js?v=2.4.0",
   "./js/exlibris.js?v=1.7.1",
   "./css/exlibris.css?v=5.0.0",
   "./js/serendipity.js?v=4.2.0",
@@ -170,6 +170,26 @@ async function matchShell() {
   return null;
 }
 
+function isImmutableAsset(url) {
+  if (isDataRequest(url)) return false;
+  const scopePath = new URL(self.registration.scope).pathname;
+  if (url.pathname.startsWith(scopePath + "icons/")) return true;
+  return url.searchParams.has("v");
+}
+
+async function cacheFirst(request) {
+  const cache = await caches.open(CACHE_NAME);
+  const cached = (await cache.match(request)) || (await caches.match(request));
+  if (cached) return cached;
+  try {
+    const fresh = await clean(await fetch(request));
+    if (fresh && fresh.ok) await cache.put(request, fresh.clone());
+    return fresh;
+  } catch (err) {
+    return (await caches.match(request, { ignoreSearch: true })) || Response.error();
+  }
+}
+
 let shellRevalidating = null;
 function revalidateShell() {
   if (!shellRevalidating) {
@@ -280,7 +300,11 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
   if (request.mode === "navigate" || request.destination === "document") {
-    event.respondWith(networkFirst(request));
+    event.respondWith(isShellRequest(url) ? serveShell(request, event) : networkFirst(request));
+    return;
+  }
+  if (isImmutableAsset(url)) {
+    event.respondWith(cacheFirst(request));
     return;
   }
   event.respondWith(staleWhileRevalidate(request, event, isDataRequest(url)));
