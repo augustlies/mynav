@@ -8,13 +8,13 @@
  * - 首次访问（尚无缓存）照常走网络；/api/ 与跨站请求一律不经手。
  * 清单由 `node scripts/build-sw.js` 生成，请勿手改 PRECACHE。
  */
-const CACHE_VERSION = "80078c152f";
+const CACHE_VERSION = "eb541efde7";
 const PRECACHE = [
   "./",
   "./index.html",
   "./404.html",
   "./styles.css?v=20261127-pc-click",
-  "./css/mobile.css?v=1.0.1",
+  "./css/mobile.css?v=1.1.0",
   "./favicon.svg",
   "./data.js?v=20261121-r2",
   "./js/notion-cards.js?v=20261214-sync",
