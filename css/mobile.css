@@ -1,0 +1,686 @@
+/* ==========================================================================
+   mynav · 移动端专属 UX/UI（口袋书目 Pocket Folio · <= 768px）
+   设计原则：
+   1. 延续 EX LIBRIS 浅色棉纸 / 深色观星台 + 黄铜金 / 朱砂红视觉基因，零破坏桌面端。
+   2. 释放视口：顶栏随滚动自然收起，仅保留轻量紧凑的搜索 + 分类胶囊吸顶条（总高 ~100px）。
+   3. 杜绝蚂蚁字：输入框 16px（防 iOS 聚焦放大）、卡片标题 16px 可换两行、正文 14px、元信息 ≥ 12px。
+   4. 统一书目卡：消除桌面端主卷/典藏/窄条的字号割裂，每张卡片都清晰易读、触控热区达标。
+   ========================================================================== */
+
+@media (max-width: 768px) {
+  :root {
+    --mobile-pad-x: 16px;
+    --mobile-search-h: 54px;
+    --mobile-tabs-h: 46px;
+    --mobile-radius-card: 14px;
+    --mobile-radius-pill: 999px;
+  }
+
+  /* 隐藏纯桌面键盘提示与干扰阅读的网格底纹 */
+  .hall-menu-key,
+  .kbd-tag,
+  .footer-hall-hint {
+    display: none !important;
+  }
+
+  /* ------------------------------------------------------------------------
+     1. 顶部品牌栏：取消吸顶，轻量化为 48px 随页面自然滚走，把屏幕还给内容
+     ------------------------------------------------------------------------ */
+  .top-colophon-bar {
+    position: relative !important;
+    top: auto !important;
+    height: 48px !important;
+    min-height: 48px;
+    padding: 0 var(--mobile-pad-x) !important;
+    border-bottom: 1px solid var(--border-hairline);
+    background: var(--bg-page);
+    backdrop-filter: none;
+  }
+
+  .colophon-left {
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .btn-colophon-badge {
+    padding: 4px 0;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .colophon-mark {
+    font-size: 0.75rem;
+    letter-spacing: 0.14em;
+  }
+
+  .colophon-divider {
+    opacity: 0.35;
+  }
+
+  .colophon-sub-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .colophon-right {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .colophon-right .theme-switch-btn {
+    min-height: 34px;
+    padding: 0 11px !important;
+    border-radius: var(--mobile-radius-pill);
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-surface);
+    font-size: 0.8125rem !important;
+    color: var(--text-main);
+    gap: 5px;
+  }
+
+  .colophon-right .theme-switch-btn::before,
+  .colophon-right .theme-switch-btn::after {
+    display: none !important;
+  }
+
+  /* ------------------------------------------------------------------------
+     2. 布局重排：使用 flex column 将「搜索栏」置于最顶吸顶、「分类胶囊」紧随其下
+     ------------------------------------------------------------------------ */
+  .folio-shell {
+    display: flex !important;
+    flex-direction: column;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  .folio-spine {
+    order: 2;
+    position: sticky !important;
+    top: var(--mobile-search-h) !important;
+    z-index: 35 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: color-mix(in srgb, var(--bg-page) 94%, transparent) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border-hairline) !important;
+  }
+
+  .folio-spine-inner {
+    padding: 0 !important;
+    min-height: 0 !important;
+  }
+
+  .ex-libris-plate.editorial-masthead,
+  .spine-colophon {
+    display: none !important;
+  }
+
+  /* 分类横向胶囊条：隐藏 8px 桌面经纬编号，提供 36px 舒适触控胶囊 + 右侧渐隐滑动提示 */
+  .spine-nav.category-index-nav {
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .spine-nav .index-tabs-rail {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center;
+    gap: 8px !important;
+    height: var(--mobile-tabs-h);
+    padding: 0 28px 0 var(--mobile-pad-x) !important;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 28px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 28px), transparent 100%);
+  }
+
+  .spine-nav .index-tabs-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .spine-nav .index-tab-item {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+    height: 34px;
+    min-height: 34px !important;
+    padding: 0 13px !important;
+    border: 1px solid var(--border-hairline) !important;
+    border-radius: var(--mobile-radius-pill) !important;
+    background: var(--bg-surface) !important;
+    color: var(--text-muted) !important;
+    font-size: 0.8125rem !important;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    scroll-snap-align: start;
+    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  }
+
+  .spine-nav .index-tab-item::before,
+  .spine-nav .index-tab-item::after,
+  .tab-coordinate,
+  .tab-spine-line {
+    display: none !important;
+  }
+
+  .spine-nav .index-tab-item .tab-count,
+  .spine-nav .index-tab-item .tab-badge,
+  .spine-nav .index-tab-item .tab-badge-num {
+    font-size: 0.75rem !important;
+    color: inherit !important;
+    opacity: 0.78;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .spine-nav .index-tab-item.active,
+  .spine-nav .index-tab-item[aria-selected="true"] {
+    background: var(--accent-brass) !important;
+    border-color: var(--accent-brass) !important;
+    color: #fffdf8 !important;
+    font-weight: 600;
+    padding: 0 13px !important;
+  }
+
+  [data-theme="dark"] .spine-nav .index-tab-item.active,
+  [data-theme="dark"] .spine-nav .index-tab-item[aria-selected="true"] {
+    color: #101521 !important;
+  }
+
+  .spine-nav .index-tab-item.active .tab-count,
+  .spine-nav .index-tab-item.active .tab-badge,
+  .spine-nav .index-tab-item.active .tab-badge-num {
+    opacity: 0.92;
+    color: inherit !important;
+  }
+
+  /* 主内容容器（包含搜索栏 + 卡片流） */
+  .folio-main {
+    order: 3;
+    display: contents;
+  }
+
+  /* ------------------------------------------------------------------------
+     3. 吸顶搜索栏：固定在 top: 0，16px 输入字号防 iOS 聚焦放大
+     ------------------------------------------------------------------------ */
+  .folio-search-bar {
+    order: 1;
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 40 !important;
+    height: var(--mobile-search-h) !important;
+    margin: 0 !important;
+    padding: 7px var(--mobile-pad-x) !important;
+    background: color-mix(in srgb, var(--bg-page) 95%, transparent) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: none !important;
+    display: flex;
+    align-items: center;
+  }
+
+  .folio-search-bar .archive-search-section {
+    width: 100%;
+    padding: 0 !important;
+    margin: 0 !important;
+    position: static;
+  }
+
+  .folio-search-bar .search-box-frame {
+    height: 40px;
+    padding: 0 8px 0 10px !important;
+    border: 1px solid var(--border-strong, var(--border-hairline)) !important;
+    border-radius: 12px !important;
+    background: var(--bg-surface) !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    gap: 6px;
+    align-items: center;
+  }
+
+  [data-theme="dark"] .folio-search-bar .search-box-frame {
+    background: #141d2c !important;
+    border-color: rgba(200, 169, 126, 0.24) !important;
+  }
+
+  .folio-search-bar .search-box-frame:focus-within {
+    border-color: var(--accent-brass) !important;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-brass) 20%, transparent);
+  }
+
+  .folio-search-bar .search-glyph {
+    display: none;
+  }
+
+  .folio-search-bar .search-engine-picker {
+    flex-shrink: 0;
+    height: 28px;
+    padding: 0 6px 0 8px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--accent-brass) 12%, transparent);
+    border: none;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .folio-search-bar .search-engine-select {
+    font-size: 0.8125rem !important;
+    font-weight: 600;
+    color: var(--accent-brass);
+    padding-right: 12px;
+  }
+
+  .folio-search-bar .engine-caret {
+    font-size: 0.75rem;
+    color: var(--accent-brass);
+  }
+
+  .folio-search-bar .archive-search-input {
+    font-size: 1rem !important; /* 16px：防止 iOS Safari 聚焦页面缩放 */
+    line-height: 1.4 !important;
+    height: 100% !important;
+    padding: 0 2px !important;
+    color: var(--text-main) !important;
+    min-width: 0;
+  }
+
+  .folio-search-bar .archive-search-input::placeholder {
+    font-size: 0.875rem !important;
+    font-style: normal !important;
+    color: var(--text-muted) !important;
+    opacity: 0.78;
+  }
+
+  .folio-search-bar .btn-clear-search {
+    width: 32px;
+    height: 32px;
+    font-size: 0.875rem;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ------------------------------------------------------------------------
+     4. 主内容流与分类章节头：去掉网格噪点，放大章节副标题
+     ------------------------------------------------------------------------ */
+  .arrange-toolbar,
+  .search-status-bar,
+  .archive-main-area,
+  .star-map-container,
+  .almanac-chronicle,
+  .colophon-footer {
+    order: 3;
+  }
+
+  .archive-main-area {
+    padding: 4px var(--mobile-pad-x) 24px !important;
+    background: var(--bg-page) !important;
+    background-image: none !important;
+  }
+
+  .search-status-bar {
+    margin: 10px var(--mobile-pad-x) 0 !important;
+    padding: 10px 14px !important;
+    border-radius: 10px;
+    font-size: 0.875rem !important;
+  }
+
+  .folio-main .archive-section {
+    scroll-margin-top: calc(var(--mobile-search-h) + var(--mobile-tabs-h) + 12px) !important;
+    padding: 18px 0 22px !important;
+    border-bottom: none !important;
+    background-image: none !important;
+  }
+
+  .folio-main .archive-section:first-child {
+    padding-top: 12px !important;
+  }
+
+  .folio-main .section-header {
+    margin-bottom: 14px !important;
+    padding-bottom: 10px !important;
+    border-bottom: 1px solid var(--border-hairline);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .folio-main .section-heading-group {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px 8px !important;
+  }
+
+  .folio-main .section-title-text {
+    font-size: 1.25rem !important; /* 20px */
+    line-height: 1.3 !important;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--text-main) !important;
+  }
+
+  .folio-main .section-code,
+  .folio-main .section-count-tag {
+    font-size: 0.75rem !important; /* 12px */
+    line-height: 1.2;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--accent-brass) 12%, transparent);
+    color: var(--accent-brass) !important;
+  }
+
+  .folio-main .section-count-tag {
+    background: color-mix(in srgb, var(--text-muted) 12%, transparent);
+    color: var(--text-muted) !important;
+  }
+
+  .folio-main .section-desc-text {
+    font-size: 0.8125rem !important; /* 13px，取代原 10px */
+    line-height: 1.55 !important;
+    color: var(--text-muted) !important;
+    opacity: 0.92;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+
+  /* ------------------------------------------------------------------------
+     5. 统一手机端书目卡片（Monograph / Archive / Slip 一致清晰可读）
+     ------------------------------------------------------------------------ */
+  .folio-main .entries-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+  }
+
+  /* 统一所有等级卡片为现代口袋书目卡，不再将第 5 张后压扁成 10px 截断单行 */
+  .folio-main .entries-grid > .entry-card,
+  .folio-main .entries-grid > .entry-card.card--monograph,
+  .folio-main .entries-grid > .entry-card.card--archive,
+  .folio-main .entries-grid > .entry-card.card--archive:nth-child(2),
+  .folio-main .entries-grid > .entry-card.card--archive:nth-child(3),
+  .folio-main .entries-grid > .entry-card.card--archive:nth-child(4),
+  .folio-main .entries-grid > .entry-card.card--slip,
+  .folio-main .entries-grid > .entry-card.card--full {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    grid-column: auto !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    padding: 15px 16px 13px !important;
+    border-radius: var(--mobile-radius-card) !important;
+    border: 1px solid var(--border-hairline) !important;
+    background: var(--bg-surface) !important;
+    box-shadow: 0 2px 8px rgba(32, 24, 14, 0.045) !important;
+    gap: 10px !important;
+    transition: transform 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
+  }
+
+  [data-theme="dark"] .folio-main .entries-grid > .entry-card {
+    background: #141d2c !important;
+    border-color: rgba(200, 169, 126, 0.16) !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28) !important;
+  }
+
+  /* 主卷保留克制的左侧黄铜书脊强调，体现推荐权重但不割裂排版 */
+  .folio-main .entries-grid > .entry-card.card--monograph {
+    border-left: 3px solid var(--accent-brass) !important;
+    padding-left: 14px !important;
+  }
+
+  .folio-main .entries-grid > .entry-card:active {
+    transform: scale(0.992);
+    border-color: color-mix(in srgb, var(--accent-brass) 45%, var(--border-hairline)) !important;
+  }
+
+  /* 隐藏窄条紧凑态与桌面右侧印鉴，全部展示完整可读卡片内容 */
+  .folio-main .entry-card .card-slip-compact,
+  .folio-main .entry-card > .card-monograph-plate {
+    display: none !important;
+  }
+
+  .folio-main .entry-card.card--slip .card-masthead,
+  .folio-main .entry-card.card--slip .card-synopsis,
+  .folio-main .entry-card.card--slip .card-bottom-rail {
+    display: flex !important;
+  }
+
+  .folio-main .entry-card.card--slip .card-synopsis {
+    display: -webkit-box !important;
+  }
+
+  /* 顶行：40px 图标 + 可换两行 16px 标题 + 12px 域名 + 44px 收藏键 */
+  .folio-main .entry-card .card-masthead {
+    display: flex !important;
+    align-items: flex-start !important;
+    justify-content: space-between;
+    gap: 10px !important;
+    margin: 0 !important;
+  }
+
+  .folio-main .entry-card .card-identity {
+    display: flex !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .folio-main .entry-card .card-emblem {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    border-radius: 10px !important;
+    font-size: 0.875rem !important;
+    margin-top: 1px;
+  }
+
+  .folio-main .entry-card .card-titles {
+    min-width: 0;
+    flex: 1 1 auto;
+    display: block;
+  }
+
+  .folio-main .entry-card .card-title-text,
+  .folio-main .card--monograph .card-title-text,
+  .folio-main .card--archive .card-title-text {
+    margin: 0 0 3px !important;
+    font-size: 1rem !important; /* 16px */
+    line-height: 1.35 !important;
+    font-weight: 700 !important;
+    white-space: normal !important; /* 允许自然换行，告别单行截断 */
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    color: var(--text-main) !important;
+  }
+
+  .folio-main .card--monograph .card-title-text {
+    font-size: 1.0625rem !important; /* 17px */
+  }
+
+  .folio-main .entry-card .card-title-link {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    color: inherit;
+  }
+
+  .folio-main .entry-card .card-domain-slug {
+    display: inline-block;
+    max-width: 100%;
+    vertical-align: middle;
+    font-size: 0.75rem !important; /* 12px，取代原 10px */
+    line-height: 1.3 !important;
+    color: var(--text-muted) !important;
+    opacity: 0.85;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .folio-main .entry-card .btn-bookmark {
+    width: 44px !important;
+    height: 44px !important;
+    margin: -6px -8px -6px 0;
+    flex-shrink: 0;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .folio-main .entry-card .btn-bookmark svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* 中段：14px 清晰简介（最多 2 行，行高舒适，高对比度） */
+  .folio-main .entry-card .card-synopsis,
+  .folio-main .card--monograph .card-synopsis,
+  .folio-main .card--archive .card-synopsis {
+    width: 100% !important;
+    align-self: stretch !important;
+    margin: 0 !important;
+    text-align: left !important;
+    font-size: 0.875rem !important; /* 14px */
+    line-height: 1.58 !important;
+    color: var(--text-muted) !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  [data-theme="dark"] .folio-main .entry-card .card-synopsis {
+    color: #c5cdd9 !important;
+  }
+
+  /* 若简介为空则不占多余垂直空间 */
+  .folio-main .entry-card .card-synopsis:empty {
+    display: none !important;
+  }
+
+  /* 底栏：12px 标签 + 舒适触控批注/藏书票/跳转操作 */
+  .folio-main .entry-card .card-bottom-rail {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px;
+    padding-top: 10px !important;
+    margin-top: 0 !important;
+    border-top: 1px solid color-mix(in srgb, var(--border-hairline) 80%, transparent) !important;
+  }
+
+  .folio-main .entry-card .card-ledger-rail {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+
+  .folio-main .entry-card .card-tag-pill {
+    font-size: 0.75rem !important; /* 12px，取代原 10px */
+    line-height: 1.2;
+    padding: 3px 8px !important;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--accent-brass) 10%, transparent);
+    color: var(--text-muted) !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  [data-theme="dark"] .folio-main .entry-card .card-tag-pill {
+    color: #cdd6e2 !important;
+    background: rgba(200, 169, 126, 0.12);
+  }
+
+  .folio-main .entry-card .card-ledger-stamp {
+    font-size: 0.75rem !important;
+    color: var(--text-muted) !important;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .folio-main .entry-card .card-bottom-actions {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 4px !important;
+    flex-shrink: 0;
+  }
+
+  .folio-main .entry-card .btn-bookplate,
+  .folio-main .entry-card .card-slip-marginalia-trigger,
+  .folio-main .entry-card .card-jump-mark {
+    min-height: 32px !important;
+    padding: 0 8px !important;
+    border-radius: 8px;
+    font-size: 0.75rem !important; /* 12px */
+    color: var(--text-muted) !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .folio-main .entry-card .card-jump-mark {
+    min-width: 32px;
+    color: var(--accent-brass) !important;
+    font-weight: 700;
+    font-size: 0.875rem !important;
+    background: color-mix(in srgb, var(--accent-brass) 10%, transparent);
+  }
+
+  /* ------------------------------------------------------------------------
+     6. 卡片批注背面（翻转面）在手机端同样保持舒适字号
+     ------------------------------------------------------------------------ */
+  .folio-main .entry-card.is-flipped .card-marginalia {
+    padding: 16px !important;
+  }
+
+  .folio-main .entry-card .marginalia-title-row h3 {
+    font-size: 1rem !important;
+  }
+
+  .folio-main .entry-card .marginalia-note-text {
+    font-size: 0.875rem !important;
+    line-height: 1.6 !important;
+  }
+
+  /* ------------------------------------------------------------------------
+     7. 页脚与底部安全区
+     ------------------------------------------------------------------------ */
+  .colophon-footer {
+    padding: 24px var(--mobile-pad-x) calc(28px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .colophon-footer p {
+    font-size: 0.8125rem !important;
+    line-height: 1.6;
+  }
+
+  /* 馆务抽屉在手机端从底部舒适弹出 */
+  .hall-drawer {
+    padding-bottom: env(safe-area-inset-bottom, 16px);
+  }
+}

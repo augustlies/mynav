@@ -66,7 +66,17 @@
     return ENGINES.find(e => e.id === id) || ENGINES[0];
   }
 
+  function isMobileViewport() {
+    return typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(max-width: 768px)").matches;
+  }
+
   function getEnginePlaceholder(engine) {
+    if (isMobileViewport()) {
+      if (engine.id === "site") return "搜索书名、简介或标签…";
+      return "搜索馆藏，或直达 " + engine.name + "…";
+    }
     if (engine.id === "site") {
       return engine.placeholder || "检索书名、简介、标签或域名，/ 调出馆内命令...";
     }
