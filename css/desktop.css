@@ -735,4 +735,232 @@
       grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     }
   }
+
+  /* ------------------------------------------------------------------------
+     6. 精密微动效系统（悬停浮起 / 鼠标聚光灯 / 卡内联动 / 错峰入场 / 弹簧反馈）
+     ------------------------------------------------------------------------ */
+  @keyframes deskCardEnter {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes deskBookmarkSpring {
+    0% { transform: scale(1); }
+    30% { transform: scale(1.32); }
+    62% { transform: scale(0.9); }
+    82% { transform: scale(1.08); }
+    100% { transform: scale(1); }
+  }
+
+  @keyframes deskThemeSpin {
+    0% { transform: rotate(0deg) scale(1); }
+    50% { transform: rotate(110deg) scale(1.16); }
+    100% { transform: rotate(180deg) scale(1); }
+  }
+
+  /* 6.1 卡片错峰轻盈入场 + 悬停精密浮起 + 按下物理微压回弹 */
+  .folio-main .entries-grid > .entry-card {
+    overflow: hidden;
+    animation: deskCardEnter 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--stagger-idx, 0) * 22ms);
+  }
+
+  .folio-main .entries-grid > .entry-card.is-flipped {
+    overflow: visible;
+  }
+
+  .folio-main .entries-grid > .entry-card:hover {
+    transform: translateY(-4px) !important;
+    border-color: var(--desk-card-border-hover) !important;
+    box-shadow: var(--desk-card-shadow-hover) !important;
+  }
+
+  .folio-main .entries-grid > .entry-card:active {
+    transform: translateY(-1px) scale(0.992) !important;
+    transition-duration: 0.08s !important;
+  }
+
+  /* 6.2 鼠标跟随黄铜/香槟微光聚光灯（由 js/motion.js 实时注入 --mouse-x / --mouse-y） */
+  .folio-main .entries-grid > .entry-card::before {
+    content: "" !important;
+    display: block !important;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    opacity: 0;
+    background: radial-gradient(
+      260px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+      rgba(168, 120, 68, 0.11),
+      transparent 68%
+    );
+    transition: opacity 0.28s ease;
+  }
+
+  [data-theme="dark"] .folio-main .entries-grid > .entry-card::before {
+    background: radial-gradient(
+      280px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+      rgba(200, 169, 126, 0.13),
+      transparent 66%
+    );
+  }
+
+  .folio-main .entries-grid > .entry-card:hover::before {
+    opacity: 1 !important;
+  }
+
+  /* 确保卡片正文层级高于聚光灯微光层 */
+  .folio-main .entry-card .card-masthead,
+  .folio-main .entry-card .card-synopsis,
+  .folio-main .entry-card .card-bottom-rail {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* 6.3 悬停卡片内部微联动：图标轻抬、标题提亮、底栏微滑入、↗ 箭头探出 */
+  .folio-main .entry-card .card-emblem {
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.22s ease,
+      box-shadow 0.22s ease;
+  }
+
+  .folio-main .entry-card:hover .card-emblem {
+    transform: translateY(-1px) scale(1.06);
+    border-color: color-mix(in srgb, var(--accent-brass) 45%, transparent) !important;
+    box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--accent-brass) 35%, transparent);
+  }
+
+  .folio-main .entry-card .card-title-text {
+    transition: color 0.18s ease;
+  }
+
+  .folio-main .entry-card:hover .card-title-text {
+    color: var(--accent-brass) !important;
+  }
+
+  [data-theme="dark"] .folio-main .entry-card:hover .card-title-text {
+    color: #f6e7cf !important;
+  }
+
+  .folio-main .entry-card .card-bottom-actions {
+    transform: translateY(2px);
+    transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .folio-main .entry-card:hover .card-bottom-actions,
+  .folio-main .entry-card:focus-within .card-bottom-actions {
+    transform: translateY(0);
+  }
+
+  .folio-main .entry-card .card-jump-mark {
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .folio-main .entry-card:hover .card-jump-mark {
+    transform: translate(2px, -2px);
+    color: var(--accent-brass) !important;
+  }
+
+  /* 6.4 收藏星标 Q 弹跃动 */
+  .folio-main .entry-card .btn-bookmark.anim-spring {
+    animation: deskBookmarkSpring 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .folio-main .entry-card .btn-bookmark.bookmarked svg {
+    filter: drop-shadow(0 0 4px color-mix(in srgb, var(--color-bookmark) 40%, transparent));
+  }
+
+  /* 6.5 左书脊分类项悬停微滑 + 激活态左侧黄铜指示条 */
+  .spine-nav .index-tab-item {
+    position: relative;
+    transition: background-color 0.16s ease,
+      color 0.16s ease,
+      border-color 0.16s ease,
+      transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .spine-nav .index-tab-item:hover {
+    transform: translateX(3px);
+  }
+
+  .spine-nav .index-tab-item.active {
+    transform: translateX(0);
+  }
+
+  .spine-nav .index-tab-item::after {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 8px;
+    bottom: 8px;
+    width: 2.5px;
+    border-radius: 999px;
+    background: var(--accent-brass);
+    transform: scaleY(0);
+    opacity: 0;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+  }
+
+  .spine-nav .index-tab-item.active::after {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+
+  /* 6.6 顶栏按钮微抬 + 主题图标 180° 拨盘轻旋 + 搜索框 § 符号响应 */
+  .colophon-right .theme-switch-btn:hover {
+    transform: translateY(-1px);
+  }
+
+  .colophon-right .theme-switch-btn:active {
+    transform: translateY(0) scale(0.97);
+  }
+
+  .colophon-right .theme-icon {
+    display: inline-block;
+  }
+
+  .colophon-right .theme-icon.is-spinning {
+    animation: deskThemeSpin 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .folio-search-bar .search-glyph {
+    display: inline-block;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+  }
+
+  .folio-search-bar .search-box-frame:focus-within .search-glyph {
+    transform: scale(1.15) rotate(-8deg);
+    opacity: 1;
+  }
+
+  /* 6.7 无障碍兜底：尊重系统「减弱动效」设置 */
+  @media (prefers-reduced-motion: reduce) {
+    .folio-main .entries-grid > .entry-card,
+    .folio-main .entry-card .btn-bookmark.anim-spring,
+    .colophon-right .theme-icon.is-spinning {
+      animation: none !important;
+    }
+
+    .folio-main .entries-grid > .entry-card:hover,
+    .folio-main .entries-grid > .entry-card:active,
+    .folio-main .entry-card:hover .card-emblem,
+    .folio-main .entry-card:hover .card-jump-mark,
+    .spine-nav .index-tab-item:hover,
+    .colophon-right .theme-switch-btn:hover {
+      transform: none !important;
+    }
+
+    .folio-main .entries-grid > .entry-card::before {
+      display: none !important;
+    }
+  }
 }

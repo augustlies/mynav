@@ -8,13 +8,13 @@
  * - 首次访问（尚无缓存）照常走网络；/api/ 与跨站请求一律不经手。
  * 清单由 `node scripts/build-sw.js` 生成，请勿手改 PRECACHE。
  */
-const CACHE_VERSION = "213a40d585";
+const CACHE_VERSION = "0afecfbbce";
 const PRECACHE = [
   "./",
   "./index.html",
   "./404.html",
   "./styles.css?v=20261127-pc-click",
-  "./css/desktop.css?v=1.0.0",
+  "./css/desktop.css?v=1.1.0",
   "./css/mobile.css?v=1.1.0",
   "./favicon.svg",
   "./data.js?v=20261121-r2",
@@ -29,7 +29,7 @@ const PRECACHE = [
   "./js/visits.js?v=2.0.0",
   "./js/search.js?v=1.7.1",
   "./js/engine.js?v=b3.13",
-  "./js/motion.js?v=1.7.0",
+  "./js/motion.js?v=1.8.0",
   "./js/sortable.js?v=1.7.1",
   "./js/shortcuts.js?v=b3.10",
   "./js/commands.js?v=b3.9",

@@ -36,15 +36,22 @@
     });
   }
 
-  // 绑定卡片微光泽交互
+  // 绑定卡片微光泽交互（rAF 节流，快速划过卡片依然满帧丝滑）
   function handleCardMouseMove(e) {
     if (prefersReducedMotion()) return;
     const card = e.currentTarget;
-    const rect = card.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 100;
-    const y = ((e.clientY - rect.top) / rect.height) * 100;
-    card.style.setProperty("--mouse-x", `${x.toFixed(1)}%`);
-    card.style.setProperty("--mouse-y", `${y.toFixed(1)}%`);
+    const clientX = e.clientX;
+    const clientY = e.clientY;
+    if (card.__sheenRaf) return;
+    card.__sheenRaf = requestAnimationFrame(() => {
+      card.__sheenRaf = 0;
+      const rect = card.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const x = ((clientX - rect.left) / rect.width) * 100;
+      const y = ((clientY - rect.top) / rect.height) * 100;
+      card.style.setProperty("--mouse-x", `${x.toFixed(1)}%`);
+      card.style.setProperty("--mouse-y", `${y.toFixed(1)}%`);
+    });
   }
 
   function bindCardSheen(container) {
@@ -74,6 +81,24 @@
         btn.removeEventListener("animationend", onAnimEnd);
       };
       btn.addEventListener("animationend", onAnimEnd);
+    });
+  }
+
+  // 主题切换按钮点击时，图标轻旋 180°（拨动日晷/星盘仪式感）
+  function bindThemeSpin() {
+    document.addEventListener("click", function (e) {
+      const btn = e.target.closest("#btn-theme-toggle");
+      if (!btn || prefersReducedMotion()) return;
+      const icon = btn.querySelector(".theme-icon");
+      if (!icon) return;
+      icon.classList.remove("is-spinning");
+      void icon.offsetWidth;
+      icon.classList.add("is-spinning");
+      const onEnd = () => {
+        icon.classList.remove("is-spinning");
+        icon.removeEventListener("animationend", onEnd);
+      };
+      icon.addEventListener("animationend", onEnd);
     });
   }
 
@@ -108,6 +133,7 @@
     init() {
       observeContentArea("archive-content-area");
       bindBookmarkFeedback();
+      bindThemeSpin();
     },
 
     refresh() {
