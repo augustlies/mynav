@@ -861,7 +861,7 @@
               title="查看专属数字藏书票 (Ex Libris)"
               aria-label="查看 ${escapeHtml(name)} 的藏书票"
             >
-              📜 藏书票
+              ✦ 藏书票
             </button>
             ${marginaliaTriggerHtml("card-slip-marginalia-trigger", "翻开 " + name + " 的批注面")}
             <a

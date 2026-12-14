@@ -152,12 +152,12 @@
 
     toggle() {
       let nextMode;
-      if (currentMode === MODES.LIGHT) {
-        nextMode = MODES.DARK;
-      } else if (currentMode === MODES.DARK) {
-        nextMode = MODES.AUTO;
+      if (currentMode === MODES.AUTO) {
+        nextMode = effectiveTheme === "light" ? MODES.DARK : MODES.LIGHT;
+      } else if (currentMode === MODES.LIGHT) {
+        nextMode = resolveAutoTheme() === "dark" ? MODES.AUTO : MODES.DARK;
       } else {
-        nextMode = MODES.LIGHT;
+        nextMode = resolveAutoTheme() === "light" ? MODES.AUTO : MODES.LIGHT;
       }
 
       applyMode(nextMode, true);

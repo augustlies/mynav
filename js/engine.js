@@ -78,9 +78,9 @@
       return "搜索馆藏，或直达 " + engine.name + "…";
     }
     if (engine.id === "site") {
-      return engine.placeholder || "检索书名、简介、标签或域名，/ 调出馆内命令...";
+      return "搜索书名、简介、标签或域名 · / 唤出指令";
     }
-    return "输入时检索馆藏，Enter 全网 " + engine.name + "，/ 调出命令 (Tab 切换引擎)";
+    return "搜索馆藏，回车直达 " + engine.name + " · / 指令 · Tab 切引擎";
   }
 
   function isSiteSearch() {
