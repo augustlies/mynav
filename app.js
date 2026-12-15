@@ -896,7 +896,7 @@
         </aside>
         <div class="card-slip-compact">
           ${marginaliaTriggerHtml("card-slip-index", "翻开 " + name + " 的批注面")}
-          <span class="card-emblem card-slip-emblem" aria-hidden="true">${iconImg}<span class="emblem-fallback-text">${emblemText}</span></span>
+          <span class="card-emblem card-slip-emblem" aria-hidden="true"><span class="emblem-fallback-text">${emblemText}</span></span>
           <a
             href="${escapeHtml(safeSiteUrl)}"
             target="_blank"

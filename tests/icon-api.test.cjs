@@ -110,3 +110,37 @@ test("NavSchema omits icon.horse, includes apex-domain fallback, and prefers /ap
     global.window = prevWindow;
   }
 });
+
+test("/api/icon persists icon in MYNAV_KV and serves subsequent requests directly from KV", async () => {
+  const api = await apiPromise;
+  const kvStore = new Map();
+  const kv = {
+    async get(k) { return kvStore.has(k) ? kvStore.get(k) : null; },
+    async put(k, v) { kvStore.set(k, String(v)); },
+  };
+  const originalFetch = global.fetch;
+  const hdPng = makePngBytes(64, 64);
+  let fetchCount = 0;
+
+  global.fetch = async (url) => {
+    fetchCount += 1;
+    if (String(url) === "https://cached.example.org/favicon.ico") {
+      return new Response(hdPng, { status: 200, headers: { "content-type": "image/png" } });
+    }
+    return new Response("miss", { status: 404 });
+  };
+
+  try {
+    const req = () => new Request("https://mynav.test/api/icon?url=" + encodeURIComponent("https://cached.example.org/"));
+    const first = await api.onRequestGet({ env: { MYNAV_KV: kv }, request: req() });
+    assert.equal(first.status, 200);
+    assert.ok(kvStore.has("icon:v1:cached.example.org"));
+
+    const callsAfterFirst = fetchCount;
+    const second = await api.onRequestGet({ env: { MYNAV_KV: kv }, request: req() });
+    assert.equal(second.status, 200);
+    assert.equal(fetchCount, callsAfterFirst, "Second request should be served from MYNAV_KV with zero upstream fetches");
+  } finally {
+    global.fetch = originalFetch;
+  }
+});

@@ -540,10 +540,12 @@
     color: #24251f !important;
   }
 
+  .folio-main .entry-card .card-emblem .emblem-img,
   .folio-main .entry-card .card-emblem .archive-icon-img {
-    width: 22px !important;
-    height: 22px !important;
+    width: 24px !important;
+    height: 24px !important;
     object-fit: contain;
+    display: block;
   }
 
   .folio-main .entry-card .card-titles {

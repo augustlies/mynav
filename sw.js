@@ -8,20 +8,20 @@
  * - 首次访问（尚无缓存）照常走网络；/api/ 与跨站请求一律不经手。
  * 清单由 `node scripts/build-sw.js` 生成，请勿手改 PRECACHE。
  */
-const CACHE_VERSION = "edc5406957";
+const CACHE_VERSION = "4d6296b6b6";
 const PRECACHE = [
   "./",
   "./index.html",
   "./404.html",
   "./styles.css?v=20261127-pc-click",
-  "./css/desktop.css?v=1.1.0",
+  "./css/desktop.css?v=1.1.1",
   "./css/mobile.css?v=1.1.0",
   "./favicon.svg",
   "./data.js?v=20261121-r2",
   "./js/notion-cards.js?v=20261214-sync",
   "./js/lazy.js?v=b4.2",
   "./js/storage.js?v=2.0.0",
-  "./js/schema.js?v=b4.0",
+  "./js/schema.js?v=b4.1",
   "./js/ledger.js?v=4.2.1",
   "./js/overrides.js?v=4.2.1",
   "./js/theme.js?v=1.7.2",
@@ -38,7 +38,7 @@ const PRECACHE = [
   "./js/marginalia.js?v=20261121-notes",
   "./js/constellations.js?v=2.0.0",
   "./js/sanctum.js?v=2.0.1",
-  "./app.js?v=20261214a",
+  "./app.js?v=20261214b",
   "./js/librarian.js?v=4.2.1",
   "./css/librarian.css?v=5.0.0",
   "./js/star-map.js?v=4.2.1",
@@ -106,6 +106,7 @@ const PRECACHE = [
   "./icons/tool-yuque.png"
 ];
 const CACHE_PREFIX = "mynav-";
+const ICON_CACHE_NAME = "mynav-icons-v1";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 const SHELL_KEYS = ["./", "./index.html"];
 
@@ -148,11 +149,11 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  // 保留上一版缓存一代：仍开着的旧页面按需载入旧 ?v= 模块时不会落空；更早的版本清掉。
+  // 保留上一版缓存一代与独立图标缓存库 ICON_CACHE_NAME：仍开着的旧页面按需载入旧 ?v= 模块不会落空，已缓存的站点图标也无需重拉。
   event.waitUntil(
     caches.keys()
       .then((keys) => {
-        const old = keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME);
+        const old = keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME && k !== ICON_CACHE_NAME);
         return Promise.all(old.slice(0, Math.max(0, old.length - 1)).map((k) => caches.delete(k)));
       })
       .then(() => self.clients.claim())
@@ -295,11 +296,30 @@ async function staleWhileRevalidate(request, event, watchChanges) {
   return (await refresh) || (await caches.match(request, { ignoreSearch: true })) || Response.error();
 }
 
+async function cacheFirstIcon(request) {
+  const cache = await caches.open(ICON_CACHE_NAME);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  try {
+    const response = await fetch(request);
+    if (response && response.ok && (response.headers.get("content-type") || "").startsWith("image/")) {
+      cache.put(request, response.clone()).catch(() => null);
+    }
+    return response;
+  } catch (err) {
+    return Response.error();
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname === "/api/icon") {
+    event.respondWith(cacheFirstIcon(request));
+    return;
+  }
   if (url.pathname.startsWith("/api/")) return;
   if (request.mode === "navigate" || request.destination === "document") {
     event.respondWith(isShellRequest(url) ? serveShell(request, event) : networkFirst(request));

@@ -308,9 +308,13 @@
         if (isLikelyGenericPlaceholder(image) && handleIconError(image)) return;
         if (image.naturalWidth > 0) image.dataset.iconLoaded = "true";
       });
-      // 若图片在绑定前已加载完成且命中假占位图，立即推进降级
-      if (image.complete && image.naturalWidth > 0 && isLikelyGenericPlaceholder(image)) {
-        handleIconError(image);
+      // 若图片在绑定前已加载失败 (complete && naturalWidth === 0) 或命中假占位图，立即推进降级
+      if (image.complete) {
+        if (image.naturalWidth === 0 || isLikelyGenericPlaceholder(image)) {
+          handleIconError(image);
+        } else {
+          image.dataset.iconLoaded = "true";
+        }
       }
       count += 1;
     });
