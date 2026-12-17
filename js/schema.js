@@ -297,6 +297,91 @@
     return false;
   }
 
+  const ICON_TONE_CACHE = new Map();
+  let toneCanvas = null;
+  let toneCtx = null;
+
+  function analyzeIconPixels(data, width, height) {
+    if (!data || !width || !height) return "normal";
+    const alphaAt = (x, y) => data[(y * width + x) * 4 + 3] || 0;
+    const cornerAlphas = [
+      alphaAt(0, 0),
+      alphaAt(width - 1, 0),
+      alphaAt(0, height - 1),
+      alphaAt(width - 1, height - 1)
+    ];
+    // 四角全部不透明 → 自带实色背景块（如 OpenKodo / Tavily / Exa），不反色
+    const opaqueCorners = cornerAlphas.filter((a) => a >= 200).length;
+    if (opaqueCorners === 4) return "normal";
+
+    let visibleCount = 0;
+    let lumaSum = 0;
+    let chromaSum = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const a = data[i + 3];
+      if (a < 40) continue;
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      lumaSum += 0.299 * r + 0.587 * g + 0.114 * b;
+      chromaSum += Math.max(r, g, b) - Math.min(r, g, b);
+      visibleCount += 1;
+    }
+    if (visibleCount === 0) return "normal";
+    const avgLuma = lumaSum / visibleCount;
+    const avgChroma = chromaSum / visibleCount;
+    // 透明底 + 低亮度 + 低饱和度 → 纯暗色单色图标（如 DeepSeek / GitHub / Vercel / X / Token Harbor）
+    if (avgLuma < 85 && avgChroma < 42) return "dark-mono";
+    return "normal";
+  }
+
+  function applyIconTone(image, tone) {
+    if (!image) return;
+    image.dataset.iconTone = tone;
+    const emblem = image.closest ? image.closest(".card-emblem") : image.parentNode;
+    if (emblem && emblem.setAttribute) {
+      emblem.setAttribute("data-icon-tone", tone);
+    }
+  }
+
+  function classifyIconTone(image) {
+    if (!image || !image.naturalWidth || !image.naturalHeight) return "normal";
+    const src = String(image.currentSrc || image.getAttribute("src") || "");
+    if (!src || /^data:image\/svg\+xml/i.test(src)) {
+      applyIconTone(image, "normal");
+      return "normal";
+    }
+    if (ICON_TONE_CACHE.has(src)) {
+      const cached = ICON_TONE_CACHE.get(src);
+      applyIconTone(image, cached);
+      return cached;
+    }
+    if (typeof document === "undefined" || typeof document.createElement !== "function") {
+      return "normal";
+    }
+    try {
+      if (!toneCanvas) {
+        toneCanvas = document.createElement("canvas");
+        toneCanvas.width = 24;
+        toneCanvas.height = 24;
+        toneCtx = toneCanvas.getContext("2d", { willReadFrequently: true });
+      }
+      if (!toneCtx) return "normal";
+      toneCtx.clearRect(0, 0, 24, 24);
+      toneCtx.drawImage(image, 0, 0, 24, 24);
+      const pixels = toneCtx.getImageData(0, 0, 24, 24).data;
+      const tone = analyzeIconPixels(pixels, 24, 24);
+      ICON_TONE_CACHE.set(src, tone);
+      applyIconTone(image, tone);
+      return tone;
+    } catch (e) {
+      // 跨域未带 CORS 的外链图标安全回落，不报错
+      ICON_TONE_CACHE.set(src, "normal");
+      applyIconTone(image, "normal");
+      return "normal";
+    }
+  }
+
   function bindIconFallbacks(root) {
     const scope = root && typeof root.querySelectorAll === "function" ? root : document;
     if (!scope.querySelectorAll) return 0;
@@ -306,7 +391,10 @@
       image.addEventListener("error", function () { handleIconError(image); });
       image.addEventListener("load", function () {
         if (isLikelyGenericPlaceholder(image) && handleIconError(image)) return;
-        if (image.naturalWidth > 0) image.dataset.iconLoaded = "true";
+        if (image.naturalWidth > 0) {
+          image.dataset.iconLoaded = "true";
+          classifyIconTone(image);
+        }
       });
       // 若图片在绑定前已加载失败 (complete && naturalWidth === 0) 或命中假占位图，立即推进降级
       if (image.complete) {
@@ -314,6 +402,7 @@
           handleIconError(image);
         } else {
           image.dataset.iconLoaded = "true";
+          classifyIconTone(image);
         }
       }
       count += 1;
@@ -383,6 +472,8 @@
     waitForIcon,
     isPrivateOrIpHost,
     buildMonogramDataUri,
-    hostnameOf
+    hostnameOf,
+    analyzeIconPixels,
+    classifyIconTone
   };
 });

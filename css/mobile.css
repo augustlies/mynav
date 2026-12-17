@@ -505,6 +505,20 @@
     flex-shrink: 0;
   }
 
+  [data-theme="dark"] .folio-main .entry-card .card-emblem {
+    background: rgba(255, 255, 255, 0.055) !important;
+    border-color: rgba(200, 169, 126, 0.16) !important;
+  }
+
+  .folio-main .entry-card .card-emblem .emblem-img {
+    border-radius: 4px;
+  }
+
+  [data-theme="dark"] .folio-main .entry-card .card-emblem[data-icon-tone="dark-mono"] .emblem-img,
+  [data-theme="dark"] .folio-main .entry-card .card-emblem .emblem-img[data-icon-tone="dark-mono"] {
+    filter: invert(0.92) sepia(0.08) brightness(1.06) !important;
+  }
+
   .folio-main .entry-card .card-titles {
     min-width: 0;
     flex: 1 1 auto;

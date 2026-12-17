@@ -533,11 +533,12 @@
     justify-content: center;
   }
 
-  /* 深色模式下给图标槽加柔和微亮底板，避免 DeepSeek 等深色 Logo 沉底隐身 */
+  /* 深色模式：深空微玻璃槽融入卡片，告别突兀灰白底板；纯暗色透明图标自动柔和反白 */
   [data-theme="dark"] .folio-main .entry-card .card-emblem {
-    background: rgba(241, 238, 230, 0.92) !important;
-    border-color: rgba(200, 169, 126, 0.25) !important;
-    color: #24251f !important;
+    background: rgba(255, 255, 255, 0.055) !important;
+    border-color: rgba(200, 169, 126, 0.16) !important;
+    color: var(--accent-brass) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
 
   .folio-main .entry-card .card-emblem .emblem-img,
@@ -546,6 +547,12 @@
     height: 24px !important;
     object-fit: contain;
     display: block;
+    border-radius: 5px;
+  }
+
+  [data-theme="dark"] .folio-main .entry-card .card-emblem[data-icon-tone="dark-mono"] .emblem-img,
+  [data-theme="dark"] .folio-main .entry-card .card-emblem .emblem-img[data-icon-tone="dark-mono"] {
+    filter: invert(0.92) sepia(0.08) brightness(1.06) !important;
   }
 
   .folio-main .entry-card .card-titles {
@@ -788,13 +795,17 @@
     transition-duration: 0.08s !important;
   }
 
-  /* 6.2 鼠标跟随黄铜/香槟微光聚光灯（由 js/motion.js 实时注入 --mouse-x / --mouse-y） */
+  /* 6.2 鼠标跟随黄铜/香槟微光聚光灯（pointer-events: none 不遮挡任何点击，且不破坏整卡点击层） */
+  .folio-main .entries-grid > .entry-card {
+    cursor: pointer;
+  }
+
   .folio-main .entries-grid > .entry-card::before {
     content: "" !important;
     display: block !important;
     position: absolute;
     inset: 0;
-    z-index: 0;
+    z-index: 3;
     pointer-events: none;
     border-radius: inherit;
     opacity: 0;
@@ -816,14 +827,6 @@
 
   .folio-main .entries-grid > .entry-card:hover::before {
     opacity: 1 !important;
-  }
-
-  /* 确保卡片正文层级高于聚光灯微光层 */
-  .folio-main .entry-card .card-masthead,
-  .folio-main .entry-card .card-synopsis,
-  .folio-main .entry-card .card-bottom-rail {
-    position: relative;
-    z-index: 1;
   }
 
   /* 6.3 悬停卡片内部微联动：图标轻抬、标题提亮、底栏微滑入、↗ 箭头探出 */

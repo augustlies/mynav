@@ -1846,6 +1846,24 @@
           if (state.activeCategory === "frequent") {
             renderContent();
           }
+          return;
+        }
+        // 整卡兜底点击：未翻转、非整理模式、未划选文字、且未点在次级按钮/链接上时，点卡片任意区域一击直达
+        const isArrange = window.NavSortable && typeof window.NavSortable.isArrangeMode === "function" && window.NavSortable.isArrangeMode();
+        const hasSelection = typeof window !== "undefined" && window.getSelection && String(window.getSelection()).trim().length > 0;
+        if (
+          siteId &&
+          !isArrange &&
+          !hasSelection &&
+          !card.classList.contains("is-flipped") &&
+          !e.target.closest("button, a, input, textarea, select, [data-marginalia-toggle], [data-bookmark-id], [data-bookplate-id]")
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          openSite(siteId, card.getAttribute("data-site-url"), "card-click");
+          if (state.activeCategory === "frequent") {
+            renderContent();
+          }
         }
       }
     });

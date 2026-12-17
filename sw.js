@@ -8,20 +8,20 @@
  * - 首次访问（尚无缓存）照常走网络；/api/ 与跨站请求一律不经手。
  * 清单由 `node scripts/build-sw.js` 生成，请勿手改 PRECACHE。
  */
-const CACHE_VERSION = "4d6296b6b6";
+const CACHE_VERSION = "1e6c06500f";
 const PRECACHE = [
   "./",
   "./index.html",
   "./404.html",
   "./styles.css?v=20261127-pc-click",
-  "./css/desktop.css?v=1.1.1",
-  "./css/mobile.css?v=1.1.0",
+  "./css/desktop.css?v=1.2.1",
+  "./css/mobile.css?v=1.2.0",
   "./favicon.svg",
   "./data.js?v=20261121-r2",
   "./js/notion-cards.js?v=20261214-sync",
   "./js/lazy.js?v=b4.2",
   "./js/storage.js?v=2.0.0",
-  "./js/schema.js?v=b4.1",
+  "./js/schema.js?v=b4.2",
   "./js/ledger.js?v=4.2.1",
   "./js/overrides.js?v=4.2.1",
   "./js/theme.js?v=1.7.2",
@@ -38,7 +38,7 @@ const PRECACHE = [
   "./js/marginalia.js?v=20261121-notes",
   "./js/constellations.js?v=2.0.0",
   "./js/sanctum.js?v=2.0.1",
-  "./app.js?v=20261214b",
+  "./app.js?v=20261216a",
   "./js/librarian.js?v=4.2.1",
   "./css/librarian.css?v=5.0.0",
   "./js/star-map.js?v=4.2.1",

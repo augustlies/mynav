@@ -144,3 +144,30 @@ test("/api/icon persists icon in MYNAV_KV and serves subsequent requests directl
     global.fetch = originalFetch;
   }
 });
+
+test("NavSchema.analyzeIconPixels classifies dark monochrome transparent logos as dark-mono and keeps solid/colorful icons normal", () => {
+  const size = 4;
+  // 1) 透明底 + 中间黑色像素 → dark-mono（如 DeepSeek / GitHub / Vercel）
+  const darkMono = new Uint8ClampedArray(size * size * 4);
+  const centerIdx = (1 * size + 1) * 4;
+  darkMono[centerIdx] = 18;
+  darkMono[centerIdx + 1] = 20;
+  darkMono[centerIdx + 2] = 24;
+  darkMono[centerIdx + 3] = 255;
+  assert.equal(NavSchema.analyzeIconPixels(darkMono, size, size), "dark-mono");
+
+  // 2) 四角全不透明的黑色实底图标 → normal（如 OpenKodo / Tavily，不反白成白方块）
+  const solidDark = new Uint8ClampedArray(size * size * 4);
+  for (let i = 0; i < solidDark.length; i += 4) {
+    solidDark[i] = 15; solidDark[i + 1] = 15; solidDark[i + 2] = 15; solidDark[i + 3] = 255;
+  }
+  assert.equal(NavSchema.analyzeIconPixels(solidDark, size, size), "normal");
+
+  // 3) 透明底 + 高饱和彩色像素 → normal（如 Google AI Studio / Mistral）
+  const colorful = new Uint8ClampedArray(size * size * 4);
+  colorful[centerIdx] = 220;
+  colorful[centerIdx + 1] = 90;
+  colorful[centerIdx + 2] = 30;
+  colorful[centerIdx + 3] = 255;
+  assert.equal(NavSchema.analyzeIconPixels(colorful, size, size), "normal");
+});
